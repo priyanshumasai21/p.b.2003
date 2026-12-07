@@ -7,7 +7,8 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { BRAND, TOOL_LIST } from "@pb2003/shared";
 import { Footer, GhostButton, GlassCard } from "@/components/Glass";
 import { theme } from "@/lib/theme";
-import { serverUrl } from "@/lib/api";
+import { hasServer, serverUrl } from "@/lib/api";
+import { LIVE_TOOL } from "@/lib/live";
 
 const ACCENTS: Record<string, readonly [string, string]> = {
   animate: ["#7B2CBF", "#FF8FAB"],
@@ -23,7 +24,11 @@ export default function Home() {
   const { width } = useWindowDimensions();
   const col = (width - 20 * 2 - 12) / 2;
   const [server, setServerLabel] = useState(serverUrl());
-  useFocusEffect(useCallback(() => setServerLabel(serverUrl()), []));
+  const [connected, setConnected] = useState(hasServer());
+  useFocusEffect(useCallback(() => { setServerLabel(serverUrl()); setConnected(hasServer()); }, []));
+  // Without a GPU server every tool opens its on-device version in the live studio.
+  const openTool = (id: string) =>
+    connected ? router.push({ pathname: "/studio/[tool]", params: { tool: id } }) : router.push({ pathname: "/live", params: { tool: LIVE_TOOL[id] } });
 
   return (
     <SafeAreaView style={{ flex: 1 }} edges={["top"]}>
@@ -51,14 +56,14 @@ export default function Home() {
           </LinearGradient>
         </Pressable>
 
-        <Text style={s.section}>GPU server tools</Text>
+        <Text style={s.section}>{connected ? "GPU server tools" : "Tools · run on this phone"}</Text>
         <View style={s.grid}>
           {TOOL_LIST.map((t) => {
             const wide = t.span === "hero" || t.span === "wide";
             return (
               <Pressable
                 key={t.id}
-                onPress={() => router.push({ pathname: "/studio/[tool]", params: { tool: t.id } })}
+                onPress={() => openTool(t.id)}
                 style={({ pressed }) => ({ width: wide ? "100%" : col, transform: [{ scale: pressed ? 0.98 : 1 }] })}
               >
                 <GlassCard>
@@ -86,8 +91,8 @@ export default function Home() {
         </View>
 
         <View style={{ marginTop: 16, gap: 10 }}>
-          <GhostButton label="My Creations" icon={<Layers size={16} color={theme.colors.ink} />} onPress={() => router.push("/gallery")} />
-          <GhostButton label={`Server · ${server.replace(/^https?:\/\//, "")}`} icon={<Server size={16} color={theme.colors.ink} />} onPress={() => router.push("/server")} />
+          <GhostButton label="My Creations" icon={<Layers size={16} color={theme.colors.ink} />} onPress={() => (connected ? router.push("/gallery") : router.push({ pathname: "/live", params: { tool: "creations" } }))} />
+          <GhostButton label={connected ? `Server · ${server.replace(/^https?:\/\//, "")}` : "Connect a GPU server (optional)"} icon={<Server size={16} color={theme.colors.ink} />} onPress={() => router.push("/server")} />
         </View>
         <Footer />
       </ScrollView>

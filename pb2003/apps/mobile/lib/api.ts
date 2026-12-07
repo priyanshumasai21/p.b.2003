@@ -22,6 +22,12 @@ export const DEFAULT_SERVER =
   process.env.EXPO_PUBLIC_API_URL ?? (Constants.expoConfig?.extra?.apiUrl as string | undefined) ?? "http://localhost:8000";
 
 let current: ApiClient = createApiClient({ baseUrl: DEFAULT_SERVER, getClientId: clientId });
+/** True once the user (or the build) points the app at a real P.B.2003 GPU server. */
+let serverConfigured = !!process.env.EXPO_PUBLIC_API_URL;
+
+export function hasServer(): boolean {
+  return serverConfigured;
+}
 
 /** Stable reference that always forwards to the client for the currently selected server. */
 export const api: ApiClient = new Proxy({} as ApiClient, {
@@ -42,7 +48,10 @@ export function normalizeServerUrl(input: string): string {
 export async function loadSavedServer(): Promise<void> {
   try {
     const saved = await SecureStore.getItemAsync(SERVER_KEY);
-    if (saved) current = createApiClient({ baseUrl: saved, getClientId: clientId });
+    if (saved) {
+      current = createApiClient({ baseUrl: saved, getClientId: clientId });
+      serverConfigured = true;
+    }
   } catch {
     /* keep default */
   }
@@ -54,6 +63,7 @@ export async function setServer(input: string): Promise<{ name: string; gpu: boo
   const candidate = createApiClient({ baseUrl: url, getClientId: clientId });
   const about = await candidate.about();
   current = candidate;
+  serverConfigured = true;
   await SecureStore.setItemAsync(SERVER_KEY, url);
   return { name: about.name, gpu: about.gpu };
 }

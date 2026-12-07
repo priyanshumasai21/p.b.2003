@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from "react";
 import { ActivityIndicator, Alert, StyleSheet, Text, View } from "react-native";
-import { Stack } from "expo-router";
+import { Stack, useLocalSearchParams } from "expo-router";
 import { WebView, type WebViewMessageEvent } from "react-native-webview";
 import * as FileSystem from "expo-file-system";
 import * as MediaLibrary from "expo-media-library";
@@ -9,8 +9,7 @@ import * as Haptics from "expo-haptics";
 import { theme } from "@/lib/theme";
 import { GhostButton } from "@/components/Glass";
 
-/** The in-browser studio (Real-ESRGAN, background removal, animate, reframe, overlay) — runs on the phone's GPU, no server. */
-export const LIVE_STUDIO_URL = process.env.EXPO_PUBLIC_LIVE_URL ?? "https://priyanshumasai21.github.io/p.b.2003/";
+import { LIVE_STUDIO_URL } from "@/lib/live";
 
 type SaveMsg =
   | { type: "pb-save-start"; id: string; name: string; mime: string }
@@ -18,6 +17,8 @@ type SaveMsg =
   | { type: "pb-save-end"; id: string };
 
 export default function LiveStudio() {
+  const { tool } = useLocalSearchParams<{ tool?: string }>();
+  const uri = LIVE_STUDIO_URL + (tool ? `#${tool}` : "");
   const web = useRef<WebView>(null);
   const files = useRef(new Map<string, { name: string; mime: string; parts: string[] }>());
   const [loading, setLoading] = useState(true);
@@ -77,7 +78,7 @@ export default function LiveStudio() {
       ) : null}
       <WebView
         ref={web}
-        source={{ uri: LIVE_STUDIO_URL }}
+        source={{ uri }}
         style={{ flex: 1, backgroundColor: theme.colors.bg, opacity: failed ? 0 : 1 }}
         onMessage={onMessage}
         onLoadEnd={() => setLoading(false)}
