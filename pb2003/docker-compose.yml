@@ -1,0 +1,89 @@
+# P.B.2003 — Next-Gen AI Video & Image Studio
+# Created by Priyanshu Bhatia
+#
+#   docker compose up --build            # NVIDIA GPU host (needs nvidia-container-toolkit)
+#   docker compose -f docker-compose.yml -f docker-compose.cpu.yml up --build   # CPU / FFmpeg fallback mode
+
+name: pb2003
+
+x-common-env: &common-env
+  REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
+  DATA_DIR: /data
+  MODELS_DIR: /models
+  PUBLIC_API_URL: ${PUBLIC_API_URL:-http://localhost:8000}
+
+services:
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: ${PUBLIC_API_URL:-http://localhost:8000}
+        NEXT_PUBLIC_WS_URL: ${PUBLIC_WS_URL:-ws://localhost:8000}
+    ports:
+      - "${WEB_PORT:-3000}:3000"
+    depends_on:
+      - api
+    restart: unless-stopped
+
+  api:
+    build:
+      context: ./services
+      dockerfile: api/Dockerfile
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      <<: *common-env
+    ports:
+      - "${API_PORT:-8000}:8000"
+    volumes:
+      - media-data:/data
+    depends_on:
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  gpu-worker:
+    build:
+      context: ./services
+      dockerfile: gpu-worker/Dockerfile
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      <<: *common-env
+      PB_DEVICE: ${PB_DEVICE:-cuda}
+      CELERY_CONCURRENCY: ${CELERY_CONCURRENCY:-1}
+    volumes:
+      - media-data:/data
+      - model-cache:/models
+    depends_on:
+      redis:
+        condition: service_healthy
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: ${GPU_COUNT:-1}
+              capabilities: [gpu]
+    shm_size: "8gb"
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  media-data:
+  model-cache:
+  redis-data:

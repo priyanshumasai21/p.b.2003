@@ -1,0 +1,37 @@
+# P.B.2003 GPU worker — Python 3.10+
+# PyTorch is installed separately in the Dockerfile from the CUDA (or CPU) wheel index:
+#   torch==2.5.1 torchvision==0.20.1
+# Upstream repos with conflicting pins (Wan2.1, LivePortrait, SadTalker, Wav2Lip, Practical-RIFE,
+# CodeFormer) are cloned into /opt/repos and get isolated venvs via scripts/setup_repos.sh.
+
+# Queue / IPC
+celery[redis]==5.5.2
+redis==5.2.1
+requests==2.32.3
+
+# Core imaging
+numpy==1.26.4
+opencv-python-headless==4.10.0.84
+pillow==11.2.1
+tqdm==4.67.1
+
+# ONNX Runtime (GPU build falls back to CPUExecutionProvider automatically)
+onnxruntime-gpu==1.20.1
+
+# Super-resolution + face restoration  (xinntao/Real-ESRGAN, TencentARC/GFPGAN)
+basicsr==1.4.2
+facexlib==0.3.0
+realesrgan==0.3.0
+gfpgan==1.3.8
+
+# Face analysis + swap  (InsightFace / inswapper_128 — the engine used by facefusion & roop)
+insightface==0.7.3
+
+# Background removal  (danielgatis/rembg)
+rembg==2.0.65
+
+# SAM 2 video segmentation  (facebookresearch/sam2)
+SAM-2 @ git+https://github.com/facebookresearch/sam2.git@2b90b9f5ceec907a1c18123530e92e794ad901a4
+
+# Auto-captions
+faster-whisper==1.1.1

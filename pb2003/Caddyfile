@@ -1,0 +1,19 @@
+# P.B.2003 — Created by Priyanshu Bhatia
+{
+	email {$ACME_EMAIL}
+}
+
+# Web studio (remove this block if the web app is hosted on Vercel)
+{$DOMAIN} {
+	encode zstd gzip
+	reverse_proxy web:3000
+}
+
+# API + WebSocket progress + rendered media
+api.{$DOMAIN} {
+	encode zstd gzip
+	request_body {
+		max_size 1GB
+	}
+	reverse_proxy api:8000
+}

@@ -1,0 +1,27 @@
+{
+  "name": "pb2003",
+  "private": true,
+  "version": "1.0.0",
+  "description": "P.B.2003 — Next-Gen AI Video & Image Studio. Animate, Enhance, Swap & Create. Created by Priyanshu Bhatia.",
+  "author": "Priyanshu Bhatia",
+  "license": "UNLICENSED",
+  "workspaces": [
+    "packages/shared",
+    "apps/web",
+    "apps/mobile",
+    "apps/desktop"
+  ],
+  "scripts": {
+    "dev:web": "npm run dev -w @pb2003/web",
+    "dev:mobile": "npm run start -w @pb2003/mobile",
+    "dev:desktop": "npm run dev -w @pb2003/desktop",
+    "build:web": "npm run build -w @pb2003/web",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "stack:up": "docker compose up --build",
+    "stack:up:cpu": "docker compose -f docker-compose.yml -f docker-compose.cpu.yml up --build",
+    "stack:down": "docker compose down"
+  },
+  "engines": {
+    "node": ">=20.10"
+  }
+}

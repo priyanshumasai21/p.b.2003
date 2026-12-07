@@ -1,0 +1,12 @@
+# Override for machines without an NVIDIA GPU.
+# Pipelines automatically fall back to FFmpeg / CPU ONNX Runtime implementations
+# and mark their telemetry with "engine": "fallback".
+services:
+  gpu-worker:
+    build:
+      args:
+        BASE_IMAGE: python:3.11-slim-bookworm
+        TORCH_INDEX: https://download.pytorch.org/whl/cpu
+    environment:
+      PB_DEVICE: cpu
+    deploy: !reset {}

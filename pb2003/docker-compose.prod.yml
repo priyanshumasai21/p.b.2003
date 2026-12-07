@@ -1,0 +1,34 @@
+# Production overlay: HTTPS via Caddy (automatic Let's Encrypt certificates, WebSockets pass through).
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+# Needs DOMAIN and ACME_EMAIL in .env, and DNS A records for DOMAIN and api.DOMAIN pointing at this server.
+services:
+  caddy:
+    image: caddy:2-alpine
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN in .env}
+      ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL in .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - api
+      - web
+    restart: unless-stopped
+
+  # behind Caddy: no longer published on the host
+  api:
+    ports: !reset []
+  web:
+    ports: !reset []
+    build:
+      args:
+        NEXT_PUBLIC_API_URL: https://api.${DOMAIN}
+        NEXT_PUBLIC_WS_URL: wss://api.${DOMAIN}
+
+volumes:
+  caddy-data:
+  caddy-config:
