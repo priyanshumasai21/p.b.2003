@@ -1,0 +1,82 @@
+# Builds the P.B.2003 Android app (pb2003/apps/mobile) on GitHub's servers and publishes the APK
+# on the repository's Releases page. No Expo account or Android Studio needed.
+# Run it any time from Actions → "Build Android APK" → Run workflow.
+name: Build Android APK
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - "pb2003/apps/mobile/**"
+      - "pb2003/packages/shared/**"
+      - ".github/workflows/android-apk.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-apk
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    env:
+      CI: "1"
+      EXPO_NO_TELEMETRY: "1"
+      NODE_OPTIONS: "--max-old-space-size=6144"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Install app dependencies (shared + mobile workspaces only)
+        working-directory: pb2003
+        run: |
+          node -e "const f='package.json',p=require('./'+f);p.workspaces=['packages/shared','apps/mobile'];require('fs').writeFileSync(f,JSON.stringify(p,null,2))"
+          npm install --no-audit --no-fund
+
+      - name: Generate the native Android project
+        working-directory: pb2003/apps/mobile
+        run: npx expo prebuild --platform android --no-install
+
+      - name: Build the release APK
+        working-directory: pb2003/apps/mobile/android
+        env:
+          GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx5g -Dorg.gradle.daemon=false"
+        run: ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a,armeabi-v7a --no-daemon --stacktrace
+
+      - name: Name the APK
+        run: cp pb2003/apps/mobile/android/app/build/outputs/apk/release/app-release.apk PB2003.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PB2003-android-apk
+          path: PB2003.apk
+
+      - name: Publish to Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: app-v1.0.${{ github.run_number }}
+          name: "P.B.2003 Android app · build ${{ github.run_number }}"
+          make_latest: true
+          files: PB2003.apk
+          body: |
+            **P.B.2003 — Next-Gen AI Video & Image Studio** · Created by Priyanshu Bhatia
+
+            **Install on Android:** open this page on your phone, tap **PB2003.apk**, then open the download.
+            If Android asks, allow your browser to "install unknown apps".
+
+            - **Open P.B.2003 Studio**: enhance 4×, remove backgrounds, animate photos, reframe and add logos, all on the phone. Needs internet, no server.
+            - **GPU server tools** (face swap, talking avatar, Wan 2.1): tap **Server** and enter your backend's HTTPS address.
+
+            Built from commit ${{ github.sha }}. This is a test build signed with the standard development key; for the Play Store, build with EAS (see the deploy guide).

@@ -52,6 +52,7 @@ export default function RootLayout() {
           <Stack.Screen name="studio/[tool]" options={{ title: "" }} />
           <Stack.Screen name="gallery" options={{ title: "My Creations" }} />
           <Stack.Screen name="server" options={{ title: "Server" }} />
+          <Stack.Screen name="live" options={{ title: "P.B.2003 Studio" }} />
         </Stack>
       </BottomSheetModalProvider>
     </GestureHandlerRootView>

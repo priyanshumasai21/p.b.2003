@@ -924,7 +924,23 @@ function showResult(r) {
   $('#againBtn').onclick = () => $('#runBtn').click();
   updateSaveUI();
 }
+/** Inside the P.B.2003 Android/iOS app: hand the file to the app in base64 chunks; it saves to the gallery. */
+async function saveViaApp(r, noteEl) {
+  const id = String(Date.now()), CH = 3 * 174762; // multiple of 3 → chunks concatenate into valid base64
+  const post = m => window.ReactNativeWebView.postMessage(JSON.stringify(m));
+  noteEl.textContent = 'Saving…';
+  const done = new Promise(res => { const h = e => { if (e.detail && e.detail.id === id) { window.removeEventListener('pb-save-result', h); res(e.detail); } }; window.addEventListener('pb-save-result', h); });
+  post({ type: 'pb-save-start', id, name: r.name, mime: r.blob.type || 'application/octet-stream' });
+  for (let off = 0; off < r.blob.size; off += CH) {
+    const bytes = new Uint8Array(await r.blob.slice(off, off + CH).arrayBuffer());
+    let bin = ''; for (let i = 0; i < bytes.length; i += 32768) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 32768));
+    post({ type: 'pb-save-chunk', id, data: btoa(bin) });
+  }
+  post({ type: 'pb-save-end', id });
+  const res = await done; noteEl.textContent = res.text;
+}
 async function save(r, noteEl) {
+  if (window.ReactNativeWebView) { try { await saveViaApp(r, noteEl); } catch (e) { noteEl.textContent = 'Could not save this file.'; } return; }
   const inClaude = !!(window.claude && typeof window.claude.use === 'function');
   if (!S.downloads && !inClaude) {
     // any normal host (GitHub Pages, Netlify, your own domain): a plain download link works
