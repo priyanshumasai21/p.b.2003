@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>P.B.2003 Studio</title>
-<meta name="claude:search" content="P.B.2003 is a dark, neon-accented AI video and image studio that runs entirely in the browser. People drop in photos or clips to upscale them with Real-ESRGAN, cut out backgrounds with Robust Video Matting, turn stills into parallax motion videos, reframe clips for Reels and Shorts, and add logo overlays, then compare before and after with a split slider and save the results. It resembles creative tools such as Runway, Remini and CapCut.">
+<meta name="claude:search" content="P.B.2003 is a dark, neon-accented AI video and image studio that runs entirely in the browser. People drop in photos or clips to upscale them with Real-ESRGAN, cut out backgrounds with Robust Video Matting, swap faces, make photos talk from audio, turn stills into parallax motion videos, reframe clips for Reels and Shorts, and add logo overlays, then compare before and after with a split slider and save the results. It resembles creative tools such as Runway, Remini and CapCut.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&family=Syne:wght@700;800&display=swap" rel="stylesheet">
@@ -16,6 +16,7 @@
    LAYOUT: hero (title + live comparator), bento of tools, then a two-column workspace per tool; stacks under 860px. */
 :root{color-scheme:dark;--bg:#07090E;--bg2:#0C0F18;--bg3:#131826;--ink:#E8ECF4;--dim:#A3ACBE;--faint:#6B7489;--cy:#00F5D4;--vi:#7B2CBF;--vb:#9D4EDD;--bad:#FF5C7A;--line:rgba(255,255,255,.09);--grad:linear-gradient(135deg,#00F5D4 0%,#3FB8E6 45%,#7B2CBF 100%);--ease:cubic-bezier(.22,1,.36,1);--spring:cubic-bezier(.34,1.56,.64,1)}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 html{scroll-padding-top:72px;background:var(--bg)}
 body{margin:0;color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip;background:radial-gradient(1000px 600px at 8% -10%,rgba(123,44,191,.24),transparent 60%),radial-gradient(800px 520px at 95% 5%,rgba(0,245,212,.10),transparent 62%),var(--bg);min-height:100vh;display:flex;flex-direction:column}
 h1,h2,h3{font-family:Syne,Inter,sans-serif;letter-spacing:-.03em;line-height:1.05;margin:0;text-wrap:balance}
@@ -150,7 +151,7 @@ nav a:hover,nav a[aria-current=page]{color:var(--ink);background:rgba(255,255,25
 </style>
   <div class="wrap">
     <h2 style="font-size:clamp(30px,4vw,44px);margin-bottom:6px">The studio</h2>
-    <p style="color:var(--dim);margin:0 0 22px">Five tools run on your device's GPU; two need the full P.B.2003 server.</p>
+    <p style="color:var(--dim);margin:0 0 22px">Every tool runs on your device's GPU. Nothing is uploaded.</p>
     <div class="bento" id="bento"></div>
   </div>
 </section>
@@ -265,8 +266,9 @@ footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;p
     <ul>
       <li>Super-resolution: Real-ESRGAN (UpscalerJS ESRGAN slim &amp; medium, MIT)</li>
       <li>Matting: Robust Video Matting (via @vladmandic/human-models)</li>
+      <li>Faces: BlazeFace detection + MediaPipe FaceMesh (468 points) for face swap and talking photos</li>
       <li>Runtime: TensorFlow.js 4.22 · video encoding: WebCodecs + mp4-muxer</li>
-      <li>Full GPU stack (Wan 2.1, LivePortrait, SadTalker, Wav2Lip, RIFE, InsightFace, CodeFormer, GFPGAN, SAM 2) in the P.B.2003 source project</li>
+      <li>Heavier server models (Wan 2.1, LivePortrait, SadTalker, Wav2Lip, RIFE, InsightFace, CodeFormer, GFPGAN, SAM 2) live in the P.B.2003 GPU stack</li>
     </ul>
     <p class="mono" style="color:var(--faint)">© 2026 P.B.2003 • Created by Priyanshu Bhatia</p>
   </div>
@@ -338,10 +340,26 @@ const TOOLS = {
       { id: 'end', type: 'range', label: 'Disappears at', def: 'dur', min: 0, max: 'dur', step: 0.1, fmt: v => `${v.toFixed(1)}s` },
       { id: 'fade', type: 'range', label: 'Fade', def: 0.4, min: 0, max: 2, step: 0.1, fmt: v => `${v.toFixed(1)}s` },
     ] },
-  talking: { title: 'Talking Avatar', short: 'Lip-sync', span: 's-tall', live: false, pv: 'talk',
-    blurb: 'Make a photo speak any audio with SadTalker head motion or Wav2Lip lip-sync.' },
-  faceswap: { title: 'Face Swap + Restore', short: 'Face swap', span: 's-wide', live: false, pv: 'swap',
-    blurb: 'Single or multi-face swaps on photos and video, blended with a CodeFormer / GFPGAN fidelity slider. Consent required.' },
+  talking: { title: 'Talking Avatar', short: 'Lip-sync', span: 's-tall', live: true, pv: 'talk',
+    blurb: 'Make a photo speak: an on-device face mesh drives the jaw and lips from your audio, with natural blinks and head motion.',
+    inputs: [{ role: 'face', label: 'Face photo (front-facing)', accept: 'image/*', kind: 'image' }, { role: 'audio', label: 'Voice (audio or video file)', accept: 'audio/*,video/*,.mp3,.wav,.m4a', kind: 'audio' }],
+    controls: [
+      { id: 'strength', type: 'range', label: 'Mouth movement', def: 1, min: 0.4, max: 1.8, step: 0.1, fmt: v => `${v.toFixed(1)}×` },
+      { id: 'motion', type: 'range', label: 'Head motion', def: 1, min: 0, max: 2, step: 0.1, fmt: v => `${v.toFixed(1)}×` },
+      { id: 'blink', type: 'toggle', label: 'Natural blinks', def: true },
+      { id: 'res', type: 'seg', label: 'Resolution', def: 1080, options: [[720, '720p'], [1080, '1080p']] },
+      { id: 'watermark', type: 'toggle', label: 'AI-disclosure watermark', desc: 'Stamps “AI-generated • P.B.2003” on the video', def: true },
+    ] },
+  faceswap: { title: 'Face Swap', short: 'Face swap', span: 's-wide', live: true, pv: 'swap',
+    blurb: 'Swap a face onto a photo or short video with a 468-point face mesh, colour matching and soft blending. Consent required.',
+    inputs: [{ role: 'source', label: 'Face to use (front-facing photo)', accept: 'image/*', kind: 'image' }, { role: 'target', label: 'Photo or video (up to 30 s) to put it on', accept: 'image/*,video/*', kind: 'any' }],
+    controls: [
+      { id: 'faces', type: 'seg', label: 'Faces', def: 'largest', options: [['largest', 'Largest face'], ['all', 'Every face']] },
+      { id: 'match', type: 'range', label: 'Skin-tone match', def: 0.8, min: 0, max: 1, step: 0.05, fmt: v => `${Math.round(v * 100)}%` },
+      { id: 'feather', type: 'range', label: 'Edge softness', def: 0.5, min: 0, max: 1, step: 0.05, fmt: v => `${Math.round(v * 100)}%` },
+      { id: 'watermark', type: 'toggle', label: 'AI-disclosure watermark', desc: 'Stamps “AI-generated • P.B.2003” on the result', def: true },
+      { id: 'consent', type: 'toggle', label: 'I have consent', desc: 'Everyone pictured agreed, and I won\'t use this to deceive, harass or impersonate anyone', def: false },
+    ] },
 };
 const ORDER = ['enhance', 'animate', 'cutout', 'talking', 'reframe', 'overlay', 'faceswap'];
 const PV = {
@@ -458,11 +476,12 @@ function renderInputs() {
   $('#inputs').innerHTML = t.inputs.map(inp => {
     const f = S.files[inp.role];
     if (f) return `<div class="inp"><span class="lbl">${esc(inp.label)}</span><div class="chip"><img class="th" data-th="${inp.role}" alt=""><div class="nm"><div>${esc(f.name)}</div><span class="mono" style="color:var(--faint)">${esc(metaLine(inp.role, f))}</span></div><button type="button" data-rm="${inp.role}" aria-label="Remove ${esc(f.name)}">✕</button></div></div>`;
-    return `<div class="inp"><span class="lbl">${esc(inp.label)}</span><label class="drop" data-drop="${inp.role}"><input type="file" accept="${inp.accept}" data-in="${inp.role}" aria-label="${esc(inp.label)}"><div><div class="ic">＋</div><div>Drop a file or tap to browse</div><small>${inp.kind === 'video' ? 'MP4, MOV or WebM' : inp.kind === 'image' ? 'JPG, PNG or WebP' : 'Image or short video'} · stays on your device</small></div></label></div>`;
+    return `<div class="inp"><span class="lbl">${esc(inp.label)}</span><label class="drop" data-drop="${inp.role}"><input type="file" accept="${inp.accept}" data-in="${inp.role}" aria-label="${esc(inp.label)}"><div><div class="ic">＋</div><div>Drop a file or tap to browse</div><small>${inp.kind === 'video' ? 'MP4, MOV or WebM' : inp.kind === 'image' ? 'JPG, PNG or WebP' : inp.kind === 'audio' ? 'MP3, WAV, M4A or a video' : 'Image or short video'} · stays on your device</small></div></label></div>`;
   }).join('');
   for (const [role, f] of Object.entries(S.files)) {
     const img = $(`[data-th="${role}"]`); if (!img) continue;
-    if (f.type.startsWith('video')) thumbOfVideo(f).then(u => img.src = u).catch(() => {}); else img.src = URL.createObjectURL(f);
+    if (S.meta[role] && S.meta[role].audio) { img.alt = ''; img.style.display = 'grid'; img.replaceWith(Object.assign(document.createElement('span'), { className: 'th', textContent: '♪', style: 'display:grid;place-items:center;color:var(--cy);font-size:20px' })); }
+    else if (f.type.startsWith('video')) thumbOfVideo(f).then(u => img.src = u).catch(() => {}); else img.src = URL.createObjectURL(f);
   }
 }
 function metaLine(role, f) { const m = S.meta[role] || {}; return [m.w && `${m.w}×${m.h}`, m.dur && `${m.dur.toFixed(1)}s`, fmtBytes(f.size)].filter(Boolean).join(' · '); }
@@ -475,11 +494,14 @@ $('#inputs').addEventListener('drop', e => { const d = e.target.closest('.drop')
 
 async function setFile(role, f) {
   const inp = TOOLS[S.tool].inputs.find(i => i.role === role);
-  const isV = f.type.startsWith('video/') || /\.(mov|mp4|webm|m4v)$/i.test(f.name), isI = f.type.startsWith('image/');
-  if ((inp.kind === 'image' && !isI) || (inp.kind === 'video' && !isV) || (!isV && !isI)) { toastStage(`That file type doesn't fit "${inp.label}".`); return; }
+  const isV = f.type.startsWith('video/') || /\.(mov|mp4|webm|m4v)$/i.test(f.name), isI = f.type.startsWith('image/'), isA = f.type.startsWith('audio/') || /\.(mp3|wav|m4a|aac|ogg|opus|flac)$/i.test(f.name);
+  const ok = inp.kind === 'image' ? isI : inp.kind === 'video' ? isV : inp.kind === 'audio' ? (isA || isV) : (isV || isI);
+  if (!ok) { toastStage(`That file type doesn't fit "${inp.label}".`); return; }
   S.files[role] = f;
   try {
-    if (isV) { const v = await openVideo(f); S.meta[role] = { w: v.videoWidth, h: v.videoHeight, dur: v.duration, video: true }; v.src = ''; }
+    if (isA) { const a = new Audio(); a.preload = 'metadata'; a.src = URL.createObjectURL(f); await new Promise((res, rej) => { a.onloadedmetadata = res; a.onerror = rej; }); S.meta[role] = { dur: a.duration, audio: true }; }
+    else if (isV && inp.kind === 'audio') { const v = await openVideo(f); S.meta[role] = { dur: v.duration, audio: true }; v.src = ''; }
+    else if (isV) { const v = await openVideo(f); S.meta[role] = { w: v.videoWidth, h: v.videoHeight, dur: v.duration, video: true }; v.src = ''; }
     else { const b = await createImageBitmap(f); S.meta[role] = { w: b.width, h: b.height }; b.close(); }
   } catch (err) { delete S.files[role]; toastStage('Could not read that file. Try a JPG, PNG or MP4.'); return; }
   if (S.meta[role].dur) { const p = S.params[S.tool]; if ('end' in p) { p.start = 0; p.end = +S.meta[role].dur.toFixed(1); } }
@@ -502,7 +524,7 @@ function renderControls() {
 $('#controls').addEventListener('click', e => {
   const s = e.target.closest('[data-seg]'), g = e.target.closest('[data-tg]'); const p = S.params[S.tool];
   if (s) { const c = TOOLS[S.tool].controls.find(c => c.id === s.dataset.seg); const raw = c.options.find(o => String(o[0]) === s.dataset.v)[0]; p[c.id] = raw; renderControls(); updateRun(); }
-  if (g) { p[g.dataset.tg] = !p[g.dataset.tg]; g.setAttribute('aria-checked', p[g.dataset.tg]); }
+  if (g) { p[g.dataset.tg] = !p[g.dataset.tg]; g.setAttribute('aria-checked', p[g.dataset.tg]); updateRun(); }
 });
 $('#controls').addEventListener('input', e => {
   const p = S.params[S.tool];
@@ -520,13 +542,15 @@ function updateRun() {
   else if (S.tool === 'cutout' && p.bg === 'image' && !S.files.bg) note = 'Add a background image, or pick another background.';
   else if (S.tool === 'cutout' && vid && p.bg === 'transparent') note = 'Video can\'t hold transparency here, so it exports on a green screen (#00FF00) you can key out anywhere.';
   else if (S.tool === 'cutout' && vid && S.meta.media && S.meta.media.dur > 20) note = 'Only the first 20 seconds are processed.';
-  b.disabled = S.busy || miss.length > 0 || (note.startsWith('Video export') || note.startsWith('Add a background'));
+  else if (S.tool === 'faceswap' && !p.consent) note = 'Turn on “I have consent” to continue.';
+  else if (S.tool === 'talking' && !('VideoEncoder' in window)) note = 'Video export needs WebCodecs: use Chrome, Edge or Safari 17+.';
+  b.disabled = S.busy || miss.length > 0 || note.startsWith('Video export') || note.startsWith('Add a background') || note.startsWith('Turn on');
   b.textContent = S.busy ? 'Rendering…' : miss.length ? `Add ${miss[0].label.split(' (')[0].toLowerCase()}` : 'Render';
   $('#runNote').textContent = note;
 }
 
 function renderIdle() {
-  const t = TOOLS[S.tool], f = Object.entries(S.files)[0];
+  const t = TOOLS[S.tool], f = Object.entries(S.files).find(([r]) => !(S.meta[r] && S.meta[r].audio));
   if (!f) { $('#stage').innerHTML = `<div class="empty"><div class="pv">${PV[t.pv]}</div><p>Add a file on the left to begin. Nothing is uploaded: the AI runs on this device.</p></div>`; return; }
   const [role, file] = f, url = URL.createObjectURL(file);
   $('#stage').innerHTML = file.type.startsWith('video') ? `<video class="out" src="${url}" controls muted playsinline></video>` : `<img class="out" src="${url}" alt="Input preview" style="object-fit:contain">`;
@@ -852,6 +876,224 @@ async function runAnimate() {
   return { blob: r.blob, kind: 'video', ext: 'mp4', name: `pb2003-animate-${p.motion}.mp4`, w: W, h: H, engine: hasFg ? 'RVM depth layers · parallax' : 'Camera move (no clear subject found)' };
 }
 
+/* ─────────── AI: face detection + 468-point face mesh (BlazeFace + MediaPipe FaceMesh) ─────────── */
+const TRI = [127,34,139,11,0,37,232,231,120,72,37,39,128,121,47,232,121,128,104,69,67,175,171,148,118,50,101,73,39,40,9,151,108,48,115,131,194,204,211,74,40,185,80,42,183,40,92,186,230,229,118,202,212,214,83,18,17,76,61,146,160,29,30,56,157,173,106,204,194,135,214,192,203,165,98,21,71,68,51,45,4,144,24,23,77,146,91,205,50,187,201,200,18,91,106,182,90,91,181,85,84,17,206,203,36,148,171,140,92,40,39,193,189,244,159,158,28,247,246,161,236,3,196,54,68,104,193,168,8,117,228,31,189,193,55,98,97,99,126,47,100,166,79,218,155,154,26,209,49,131,135,136,150,47,126,217,223,52,53,45,51,134,211,170,140,67,69,108,43,106,91,230,119,120,226,130,247,63,53,52,238,20,242,46,70,156,78,62,96,46,53,63,143,34,227,123,117,111,44,125,19,236,134,51,216,206,205,154,153,22,39,37,167,200,201,208,36,142,100,57,212,202,20,60,99,28,158,157,35,226,113,160,159,27,204,202,210,113,225,46,43,202,204,62,76,77,137,123,116,41,38,72,203,129,142,64,98,240,49,102,64,41,73,74,212,216,207,42,74,184,169,170,211,170,149,176,105,66,69,122,6,168,123,147,187,96,77,90,65,55,107,89,90,180,101,100,120,63,105,104,93,137,227,15,86,85,129,102,49,14,87,86,55,8,9,100,47,121,145,23,22,88,89,179,6,122,196,88,95,96,138,172,136,215,58,172,115,48,219,42,80,81,195,3,51,43,146,61,171,175,199,81,82,38,53,46,225,144,163,110,52,65,66,229,228,117,34,127,234,107,108,69,109,108,151,48,64,235,62,78,191,129,209,126,111,35,143,117,123,50,222,65,52,19,125,141,221,55,65,3,195,197,25,7,33,220,237,44,70,71,139,122,193,245,247,130,33,71,21,162,170,169,150,188,174,196,216,186,92,2,97,167,141,125,241,164,167,37,72,38,12,38,82,13,63,68,71,226,35,111,101,50,205,206,92,165,209,198,217,165,167,97,220,115,218,133,112,243,239,238,241,214,135,169,190,173,133,171,208,32,125,44,237,86,87,178,85,86,179,84,85,180,83,84,181,201,83,182,137,93,132,76,62,183,61,76,184,57,61,185,212,57,186,214,207,187,34,143,156,79,239,237,123,137,177,44,1,4,201,194,32,64,102,129,213,215,138,59,166,219,242,99,97,2,94,141,75,59,235,24,110,228,25,130,226,23,24,229,22,23,230,26,22,231,112,26,232,189,190,243,221,56,190,28,56,221,27,28,222,29,27,223,30,29,224,247,30,225,238,79,20,166,59,75,60,75,240,147,177,215,20,79,166,187,147,213,112,233,244,233,128,245,128,114,188,114,217,174,131,115,220,217,198,236,198,131,134,177,132,58,143,35,124,110,163,7,228,110,25,356,389,368,11,302,267,452,350,349,302,303,269,357,343,277,452,453,357,333,332,297,175,152,377,347,348,330,303,304,270,9,336,337,278,279,360,418,262,431,304,408,409,310,415,407,270,409,410,450,348,347,422,430,434,313,314,17,306,307,375,387,388,260,286,414,398,335,406,418,364,367,416,423,358,327,251,284,298,281,5,4,373,374,253,307,320,321,425,427,411,421,313,18,321,405,406,320,404,405,315,16,17,426,425,266,377,400,369,322,391,269,417,465,464,386,257,258,466,260,388,456,399,419,284,332,333,417,285,8,346,340,261,413,441,285,327,460,328,355,371,329,392,439,438,382,341,256,429,420,360,364,394,379,277,343,437,443,444,283,275,440,363,431,262,369,297,338,337,273,375,321,450,451,349,446,342,467,293,334,282,458,461,462,276,353,383,308,324,325,276,300,293,372,345,447,352,345,340,274,1,19,456,248,281,436,427,425,381,256,252,269,391,393,200,199,428,266,330,329,287,273,422,250,462,328,258,286,384,265,353,342,387,259,257,424,431,430,342,353,276,273,335,424,292,325,307,366,447,345,271,303,302,423,266,371,294,455,460,279,278,294,271,272,304,432,434,427,272,407,408,394,430,431,395,369,400,334,333,299,351,417,168,352,280,411,325,319,320,295,296,336,319,403,404,330,348,349,293,298,333,323,454,447,15,16,315,358,429,279,14,15,316,285,336,9,329,349,350,374,380,252,318,402,403,6,197,419,318,319,325,367,364,365,435,367,397,344,438,439,272,271,311,195,5,281,273,287,291,396,428,199,311,271,268,283,444,445,373,254,339,282,334,296,449,347,346,264,447,454,336,296,299,338,10,151,278,439,455,292,407,415,358,371,355,340,345,372,346,347,280,442,443,282,19,94,370,441,442,295,248,419,197,263,255,359,440,275,274,300,383,368,351,412,465,263,467,466,301,368,389,395,378,379,412,351,419,436,426,322,2,164,393,370,462,461,164,0,267,302,11,12,268,12,13,293,300,301,446,261,340,330,266,425,426,423,391,429,355,437,391,327,326,440,457,438,341,382,362,459,457,461,434,430,394,414,463,362,396,369,262,354,461,457,316,403,402,315,404,403,314,405,404,313,406,405,421,418,406,366,401,361,306,408,407,291,409,408,287,410,409,432,436,410,434,416,411,264,368,383,309,438,457,352,376,401,274,275,4,421,428,262,294,327,358,433,416,367,289,455,439,462,370,326,2,326,370,305,460,455,254,449,448,255,261,446,253,450,449,252,451,450,256,452,451,341,453,452,413,464,463,441,413,414,258,442,441,257,443,442,259,444,443,260,445,444,467,342,445,459,458,250,289,392,290,290,328,460,376,433,435,250,290,392,411,416,433,341,463,464,453,464,465,357,465,412,343,412,399,360,363,440,437,399,456,420,456,363,401,435,288,372,383,353,339,255,249,448,261,255,133,243,190,133,155,112,33,246,247,33,130,25,398,384,286,362,398,414,362,463,341,263,359,467,263,249,255,466,467,260,75,60,166,238,239,79,162,127,139,72,11,37,121,232,120,73,72,39,114,128,47,233,232,128,103,104,67,152,175,148,119,118,101,74,73,40,107,9,108,49,48,131,32,194,211,184,74,185,191,80,183,185,40,186,119,230,118,210,202,214,84,83,17,77,76,146,161,160,30,190,56,173,182,106,194,138,135,192,129,203,98,54,21,68,5,51,4,145,144,23,90,77,91,207,205,187,83,201,18,181,91,182,180,90,181,16,85,17,205,206,36,176,148,140,165,92,39,245,193,244,27,159,28,30,247,161,174,236,196,103,54,104,55,193,8,111,117,31,221,189,55,240,98,99,142,126,100,219,166,218,112,155,26,198,209,131,169,135,150,114,47,217,224,223,53,220,45,134,32,211,140,109,67,108,146,43,91,231,230,120,113,226,247,105,63,52,241,238,242,124,46,156,95,78,96,70,46,63,116,143,227,116,123,111,1,44,19,3,236,51,207,216,205,26,154,22,165,39,167,199,200,208,101,36,100,43,57,202,242,20,99,56,28,157,124,35,113,29,160,27,211,204,210,124,113,46,106,43,204,96,62,77,227,137,116,73,41,72,36,203,142,235,64,240,48,49,64,42,41,74,214,212,207,183,42,184,210,169,211,140,170,176,104,105,69,193,122,168,50,123,187,89,96,90,66,65,107,179,89,180,119,101,120,68,63,104,234,93,227,16,15,85,209,129,49,15,14,86,107,55,9,120,100,121,153,145,22,178,88,179,197,6,196,89,88,96,135,138,136,138,215,172,218,115,219,41,42,81,5,195,51,57,43,61,208,171,199,41,81,38,224,53,225,24,144,110,105,52,66,118,229,117,227,34,234,66,107,69,10,109,151,219,48,235,183,62,191,142,129,126,116,111,143,118,117,50,223,222,52,94,19,141,222,221,65,196,3,197,45,220,44,156,70,139,188,122,245,139,71,162,149,170,150,122,188,196,206,216,92,164,2,167,242,141,241,0,164,37,11,72,12,12,38,13,70,63,71,31,226,111,36,101,205,203,206,165,126,209,217,98,165,97,237,220,218,237,239,241,210,214,169,140,171,32,241,125,237,179,86,178,180,85,179,181,84,180,182,83,181,194,201,182,177,137,132,184,76,183,185,61,184,186,57,185,216,212,186,192,214,187,139,34,156,218,79,237,147,123,177,45,44,4,208,201,32,98,64,129,192,213,138,235,59,219,141,242,97,97,2,141,240,75,235,229,24,228,31,25,226,230,23,229,231,22,230,232,26,231,233,112,232,244,189,243,189,221,190,222,28,221,223,27,222,224,29,223,225,30,224,113,247,225,99,60,240,213,147,215,60,20,166,192,187,213,243,112,244,244,233,245,245,128,188,188,114,174,134,131,220,174,217,236,236,198,134,215,177,58,156,143,124,25,110,7,31,228,25,264,356,368,0,11,267,451,452,349,267,302,269,350,357,277,350,452,357,299,333,297,396,175,377,280,347,330,269,303,270,151,9,337,344,278,360,424,418,431,270,304,409,272,310,407,322,270,410,449,450,347,432,422,434,18,313,17,291,306,375,259,387,260,424,335,418,434,364,416,391,423,327,301,251,298,275,281,4,254,373,253,375,307,321,280,425,411,200,421,18,335,321,406,321,320,405,314,315,17,423,426,266,396,377,369,270,322,269,413,417,464,385,386,258,248,456,419,298,284,333,168,417,8,448,346,261,417,413,285,326,327,328,277,355,329,309,392,438,381,382,256,279,429,360,365,364,379,355,277,437,282,443,283,281,275,363,395,431,369,299,297,337,335,273,321,348,450,349,359,446,467,283,293,282,250,458,462,300,276,383,292,308,325,283,276,293,264,372,447,346,352,340,354,274,19,363,456,281,426,436,425,380,381,252,267,269,393,421,200,428,371,266,329,432,287,422,290,250,328,385,258,384,446,265,342,386,387,257,422,424,430,445,342,276,422,273,424,306,292,307,352,366,345,268,271,302,358,423,371,327,294,460,331,279,294,303,271,304,436,432,427,304,272,408,395,394,431,378,395,400,296,334,299,6,351,168,376,352,411,307,325,320,285,295,336,320,319,404,329,330,349,334,293,333,366,323,447,316,15,315,331,358,279,317,14,316,8,285,9,277,329,350,253,374,252,319,318,403,351,6,419,324,318,325,397,367,365,288,435,397,278,344,439,310,272,311,248,195,281,375,273,291,175,396,199,312,311,268,276,283,445,390,373,339,295,282,296,448,449,346,356,264,454,337,336,299,337,338,151,294,278,455,308,292,415,429,358,355,265,340,372,352,346,280,295,442,282,354,19,370,285,441,295,195,248,197,457,440,274,301,300,368,417,351,465,251,301,389,394,395,379,399,412,419,410,436,322,326,2,393,354,370,461,393,164,267,268,302,12,312,268,13,298,293,301,265,446,340,280,330,425,322,426,391,420,429,437,393,391,326,344,440,438,458,459,461,364,434,394,428,396,262,274,354,457,317,316,402,316,315,403,315,314,404,314,313,405,313,421,406,323,366,361,292,306,407,306,291,408,291,287,409,287,432,410,427,434,411,372,264,383,459,309,457,366,352,401,1,274,4,418,421,262,331,294,358,435,433,367,392,289,439,328,462,326,94,2,370,289,305,455,339,254,448,359,255,446,254,253,449,253,252,450,252,256,451,256,341,452,414,413,463,286,441,414,286,258,441,258,257,442,257,259,443,259,260,444,260,467,445,309,459,250,305,289,290,305,290,460,401,376,435,309,250,392,376,411,433,453,341,464,357,453,465,343,357,412,437,343,399,344,360,440,420,437,456,360,420,363,361,401,288,265,372,353,390,339,249,339,448,255];
+const OVAL = [10,338,297,332,284,251,389,356,454,323,361,288,397,365,379,378,400,377,152,148,176,149,150,136,172,58,132,93,234,127,162,21,54,103,67,109];
+const LIP_IN_UP = [78,191,80,81,82,13,312,311,310,415,308], LIP_IN_LO = [78,95,88,178,87,14,317,402,318,324,308];
+const LIP_OUT_LO = [61,146,91,181,84,17,314,405,321,375,291];
+const EYE_R_UP = [246,161,160,159,158,157,173], EYE_R_LO = [7,163,144,145,153,154,155];
+const EYE_L_UP = [466,388,387,386,385,384,398], EYE_L_LO = [249,390,373,374,380,381,382];
+const ANCHORS = (() => { const a = []; for (const [g, n] of [[16, 2], [8, 6]]) for (let y = 0; y < g; y++) for (let x = 0; x < g; x++) for (let k = 0; k < n; k++) a.push([(x + 0.5) / g, (y + 0.5) / g]); return a; })();
+async function getFaceModels() {
+  await ensureTF();
+  const det = await loadModel('facedetect', 'models/facedetect.json', false, 'face detector');
+  const mesh = await loadModel('facemesh', 'models/facemesh.json', false, 'face mesh');
+  return { det, mesh };
+}
+/** BlazeFace short-range: returns faces sorted by size, each with box + 6 keypoints, in canvas pixels. */
+async function detectFaces(det, cv) {
+  const W = cv.width, H = cv.height;
+  const x = tf.tidy(() => tf.image.resizeBilinear(tf.browser.fromPixels(cv).toFloat(), [128, 128]).div(127.5).sub(1).expandDims(0));
+  const out = det.execute(x); const d = await out.data(); x.dispose(); out.dispose();
+  const cands = [];
+  for (let i = 0; i < 896; i++) {
+    const o = i * 17, s = 1 / (1 + Math.exp(-d[o])); if (s < 0.6) continue;
+    const [ax, ay] = ANCHORS[i], cx = (ax + d[o + 1] / 128) * W, cy = (ay + d[o + 2] / 128) * H, w = d[o + 3] / 128 * W, h = d[o + 4] / 128 * H;
+    const kp = []; for (let k = 0; k < 6; k++) kp.push([(ax + d[o + 5 + 2 * k] / 128) * W, (ay + d[o + 6 + 2 * k] / 128) * H]);
+    cands.push({ s, cx, cy, w, h, kp });
+  }
+  cands.sort((a, b) => b.s - a.s);
+  const keep = [], iou = (a, b) => { const ix = Math.max(0, Math.min(a.cx + a.w / 2, b.cx + b.w / 2) - Math.max(a.cx - a.w / 2, b.cx - b.w / 2)), iy = Math.max(0, Math.min(a.cy + a.h / 2, b.cy + b.h / 2) - Math.max(a.cy - a.h / 2, b.cy - b.h / 2)); const I = ix * iy; return I / (a.w * a.h + b.w * b.h - I); };
+  for (const c of cands) if (keep.every(k => iou(k, c) < 0.3)) keep.push(c);
+  return keep.sort((a, b) => b.w * b.h - a.w * a.h);
+}
+const meshCrop = mkCanvas(192, 192);
+/** FaceMesh on a rotated square crop; two passes (detector box, then landmark box) for accuracy. Returns 468 [x,y]. */
+async function meshFace(mesh, cv, face) {
+  let cx = face.cx, cy = face.cy, size = Math.max(face.w, face.h) * 1.65;
+  let ang = Math.atan2(face.kp[1][1] - face.kp[0][1], face.kp[1][0] - face.kp[0][0]);
+  let pts = null, flag = 0;
+  for (let pass = 0; pass < 2; pass++) {
+    const c = meshCrop.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, 192, 192);
+    c.translate(96, 96); c.rotate(-ang); c.scale(192 / size, 192 / size); c.translate(-cx, -cy); c.drawImage(cv, 0, 0); c.setTransform(1, 0, 0, 1, 0, 0);
+    const inp = tf.tidy(() => tf.browser.fromPixels(meshCrop).toFloat().div(255).expandDims(0));
+    const outs = mesh.execute(inp, ['output_mesh', 'output_faceflag']); const m = await outs[0].data(); flag = (await outs[1].data())[0];
+    inp.dispose(); outs.forEach(t => t.dispose());
+    const co = Math.cos(ang), si = Math.sin(ang), k = size / 192;
+    pts = []; for (let i = 0; i < 468; i++) { const u = (m[i * 3] - 96) * k, v = (m[i * 3 + 1] - 96) * k; pts.push([cx + u * co - v * si, cy + u * si + v * co]); }
+    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const i of OVAL) { const [x, y] = pts[i]; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+    cx = (x0 + x1) / 2; cy = (y0 + y1) / 2; size = Math.max(x1 - x0, y1 - y0) * 1.5;
+    ang = Math.atan2(pts[263][1] - pts[33][1], pts[263][0] - pts[33][0]);
+  }
+  return { pts, flag };
+}
+async function findFaces(models, cv, all) {
+  const faces = await detectFaces(models.det, cv), out = [];
+  for (const f of (all ? faces.slice(0, 6) : faces.slice(0, 1))) { const r = await meshFace(models.mesh, cv, f); if (r.flag > 0.5) out.push(r.pts); }
+  return out;
+}
+/** Draws triangle s of img onto triangle d of ctx (affine warp, slightly expanded to hide seams). */
+function warpTri(ctx, img, s, d) {
+  const [x0, y0] = s[0], [x1, y1] = s[1], [x2, y2] = s[2], [u0, v0] = d[0], [u1, v1] = d[1], [u2, v2] = d[2];
+  const den = x0 * (y1 - y2) + x1 * (y2 - y0) + x2 * (y0 - y1); if (Math.abs(den) < 1e-6) return;
+  const a = (u0 * (y1 - y2) + u1 * (y2 - y0) + u2 * (y0 - y1)) / den, c = (u0 * (x2 - x1) + u1 * (x0 - x2) + u2 * (x1 - x0)) / den, e = (u0 * (x1 * y2 - x2 * y1) + u1 * (x2 * y0 - x0 * y2) + u2 * (x0 * y1 - x1 * y0)) / den;
+  const b = (v0 * (y1 - y2) + v1 * (y2 - y0) + v2 * (y0 - y1)) / den, dd = (v0 * (x2 - x1) + v1 * (x0 - x2) + v2 * (x1 - x0)) / den, f = (v0 * (x1 * y2 - x2 * y1) + v1 * (x2 * y0 - x0 * y2) + v2 * (x0 * y1 - x1 * y0)) / den;
+  const mx = (u0 + u1 + u2) / 3, my = (v0 + v1 + v2) / 3, grow = p => { const dx = p[0] - mx, dy = p[1] - my, l = Math.hypot(dx, dy) || 1; return [p[0] + dx / l * 0.7, p[1] + dy / l * 0.7]; };
+  const g = d.map(grow);
+  ctx.save(); ctx.beginPath(); ctx.moveTo(g[0][0], g[0][1]); ctx.lineTo(g[1][0], g[1][1]); ctx.lineTo(g[2][0], g[2][1]); ctx.closePath(); ctx.clip();
+  ctx.transform(a, b, c, dd, e, f); ctx.drawImage(img, 0, 0); ctx.restore();
+}
+function warpMesh(ctx, img, S, D, onlyMoved) {
+  for (let t = 0; t < TRI.length; t += 3) {
+    const i = TRI[t], j = TRI[t + 1], k = TRI[t + 2];
+    if (onlyMoved && Math.abs(S[i][0] - D[i][0]) + Math.abs(S[i][1] - D[i][1]) + Math.abs(S[j][0] - D[j][0]) + Math.abs(S[j][1] - D[j][1]) + Math.abs(S[k][0] - D[k][0]) + Math.abs(S[k][1] - D[k][1]) < 0.15) continue;
+    warpTri(ctx, img, [S[i], S[j], S[k]], [D[i], D[j], D[k]]);
+  }
+}
+function polyPath(ctx, pts, idx, shrink = 1) {
+  let mx = 0, my = 0; for (const i of idx) { mx += pts[i][0]; my += pts[i][1]; } mx /= idx.length; my /= idx.length;
+  ctx.beginPath(); idx.forEach((i, n) => { const x = mx + (pts[i][0] - mx) * shrink, y = my + (pts[i][1] - my) * shrink; n ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }); ctx.closePath();
+}
+function faceSize(p) { return Math.hypot(p[10][0] - p[152][0], p[10][1] - p[152][1]); }
+/** Soft face mask: oval shrunk slightly, feathered by a downscale-upscale blur (works in every browser). */
+function featherMask(W, H, pts, feather) {
+  const k = Math.max(2, Math.round(faceSize(pts) * (0.02 + 0.06 * feather))), sw = Math.max(1, Math.round(W / k)), sh = Math.max(1, Math.round(H / k));
+  const sm = mkCanvas(sw, sh), s = sm.getContext('2d'); s.scale(sw / W, sh / H); s.fillStyle = '#fff'; polyPath(s, pts, OVAL, 0.93 - 0.04 * feather); s.fill();
+  const m = mkCanvas(W, H), c = m.getContext('2d'); c.imageSmoothingQuality = 'high'; c.drawImage(sm, 0, 0, W, H); return m;
+}
+/** Reinhard-style colour transfer of the warped face to the target's skin tone and light, inside the mask. */
+function colorMatch(layer, target, mask, pts, strength) {
+  if (strength <= 0) return;
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const i of OVAL) { x0 = Math.min(x0, pts[i][0]); x1 = Math.max(x1, pts[i][0]); y0 = Math.min(y0, pts[i][1]); y1 = Math.max(y1, pts[i][1]); }
+  x0 = Math.max(0, Math.floor(x0)); y0 = Math.max(0, Math.floor(y0)); x1 = Math.min(layer.width, Math.ceil(x1)); y1 = Math.min(layer.height, Math.ceil(y1));
+  const w = x1 - x0, h = y1 - y0; if (w < 4 || h < 4) return;
+  const L = layer.getContext('2d'), A = L.getImageData(x0, y0, w, h), B = target.getContext('2d').getImageData(x0, y0, w, h), M = mask.getContext('2d').getImageData(x0, y0, w, h);
+  const sa = [0, 0, 0], qa = [0, 0, 0], sb = [0, 0, 0], qb = [0, 0, 0]; let n = 0;
+  for (let p = 0; p < A.data.length; p += 16) { if (M.data[p + 3] < 200 || A.data[p + 3] < 200) continue; n++; for (let c = 0; c < 3; c++) { const a = A.data[p + c], b = B.data[p + c]; sa[c] += a; qa[c] += a * a; sb[c] += b; qb[c] += b * b; } }
+  if (n < 20) return;
+  const ma = sa.map(v => v / n), mb = sb.map(v => v / n), da = qa.map((v, c) => Math.sqrt(Math.max(1, v / n - ma[c] ** 2))), db = qb.map((v, c) => Math.sqrt(Math.max(1, v / n - mb[c] ** 2)));
+  for (let p = 0; p < A.data.length; p += 4) { if (!A.data[p + 3]) continue; for (let c = 0; c < 3; c++) { const v = A.data[p + c], t = (v - ma[c]) * Math.min(1.6, db[c] / da[c]) + mb[c]; A.data[p + c] = v + (t - v) * strength; } }
+  L.putImageData(A, x0, y0);
+}
+function stampWatermark(ctx, W, H) {
+  const fs = Math.max(12, Math.round(H * 0.026)), txt = 'AI-generated • P.B.2003';
+  ctx.save(); ctx.font = `600 ${fs}px Inter, system-ui, sans-serif`; const tw = ctx.measureText(txt).width, pad = fs * 0.5;
+  ctx.fillStyle = 'rgba(7,9,14,.45)'; ctx.fillRect(W - tw - fs - pad * 2, H - fs * 2.2, tw + pad * 2, fs * 1.6);
+  ctx.fillStyle = 'rgba(255,255,255,.9)'; ctx.textBaseline = 'middle'; ctx.fillText(txt, W - tw - fs - pad, H - fs * 1.4); ctx.restore();
+}
+function swapInto(ctx, frame, W, H, src, S, targets, p, layer) {
+  ctx.drawImage(frame, 0, 0, W, H);
+  if (!targets.length) return;
+  const base = mkCanvas(W, H); base.getContext('2d').drawImage(frame, 0, 0, W, H);
+  for (const T of targets) {
+    layer.width = W; layer.height = H; const L = layer.getContext('2d');
+    warpMesh(L, src, S, T, false);
+    const mask = featherMask(W, H, T, p.feather);
+    colorMatch(layer, base, mask, T, p.match);
+    L.globalCompositeOperation = 'destination-in'; L.drawImage(mask, 0, 0); L.globalCompositeOperation = 'source-over';
+    ctx.drawImage(layer, 0, 0);
+  }
+}
+
+async function runFaceswap() {
+  const p = S.params.faceswap;
+  if (!p.consent) throw new Error('Confirm consent before swapping faces.');
+  const models = await getFaceModels();
+  P.set('Finding the source face', 0.12);
+  const src = await fileToCanvas(S.files.source, 1280);
+  const sf = await findFaces(models, src, false);
+  if (!sf.length) throw new Error('No face found in the source photo. Use a clear, front-facing photo.');
+  const Sp = sf[0], layer = mkCanvas(1, 1), isVideo = !!(S.meta.target && S.meta.target.video);
+  if (!isVideo) {
+    const tgt = await fileToCanvas(S.files.target, 2048), W = tgt.width, H = tgt.height;
+    P.set('Finding faces in the target', 0.4);
+    const tf_ = await findFaces(models, tgt, p.faces === 'all');
+    if (!tf_.length) throw new Error('No face found in the target. Use a photo where the face is clearly visible.');
+    P.set(`Swapping ${tf_.length} face${tf_.length > 1 ? 's' : ''}`, 0.7, { FACES: tf_.length, SIZE: `${W}×${H}` });
+    const out = mkCanvas(W, H), ctx = out.getContext('2d');
+    swapInto(ctx, tgt, W, H, src, Sp, tf_, p, layer);
+    if (p.watermark) stampWatermark(ctx, W, H);
+    const blob = await canvasBlob(out, 'image/jpeg', 0.94);
+    return { blob, kind: 'image', ext: 'jpg', name: 'pb2003-faceswap.jpg', before: tgt, w: W, h: H, engine: `FaceMesh 468-point swap · ${tf_.length} face${tf_.length > 1 ? 's' : ''}` };
+  }
+  const f = S.files.target, v = await openVideo(f), dur = Math.min(v.duration, 30), fps = 30, n = Math.max(1, Math.floor(dur * fps));
+  const [W, H] = procSize(v.videoWidth, v.videoHeight, 1280), fc = mkCanvas(W, H), fctx = fc.getContext('2d');
+  P.set('Reading audio', 0.12); const audio = await decodeAudio(f, 0, dur);
+  let found = 0;
+  try {
+    const r = await encodeVideo({ W, H, fps, n, audio, label: 'Swapping faces frame by frame', draw: async (ctx, i, t) => {
+      await seek(v, t); fctx.drawImage(v, 0, 0, W, H);
+      const T = await findFaces(models, fc, p.faces === 'all'); if (T.length) found++;
+      swapInto(ctx, fc, W, H, src, Sp, T, p, layer);
+      if (p.watermark) stampWatermark(ctx, W, H);
+    } });
+    if (!found) throw new Error('No face found in the video.');
+    return { blob: r.blob, kind: 'video', ext: 'mp4', name: 'pb2003-faceswap.mp4', w: W, h: H, engine: `FaceMesh swap · faces in ${Math.round(found / n * 100)}% of frames${r.audio ? ' · audio' : ''}` };
+  } finally { URL.revokeObjectURL(v.src); }
+}
+
+/* ─────────── AI: talking photo (audio-driven jaw, lips, blinks and head motion) ─────────── */
+function envelope(audio, fps, n) {
+  const sr = 48000, hop = sr / fps, ch0 = audio.data[0], ch1 = audio.data[audio.ch - 1], rms = new Float32Array(n);
+  for (let i = 0; i < n; i++) { const a = Math.floor(i * hop), b = Math.min(audio.frames, Math.floor((i + 1) * hop)); let s = 0; for (let j = a; j < b; j++) { const x = (ch0[j] + ch1[j]) / 2; s += x * x; } rms[i] = Math.sqrt(s / Math.max(1, b - a)); }
+  const sorted = Array.from(rms).sort((x, y) => x - y), p95 = sorted[Math.floor(sorted.length * 0.95)] || 1e-6, floor = sorted[Math.floor(sorted.length * 0.2)] || 0;
+  const open = new Float32Array(n); let cur = 0;
+  for (let i = 0; i < n; i++) { const target = Math.pow(Math.min(1, Math.max(0, (rms[i] - floor * 1.2) / Math.max(1e-6, p95 - floor))), 0.75); cur += (target - cur) * (target > cur ? 0.65 : 0.35); open[i] = cur; }
+  return open;
+}
+function drawMouth(ctx, D, o) {
+  const poly = [...LIP_IN_UP, ...LIP_IN_LO.slice(1, -1).reverse()];
+  const gap = Math.hypot(D[13][0] - D[14][0], D[13][1] - D[14][1]); if (gap < 1.2) return;
+  const cx = (D[78][0] + D[308][0]) / 2, cy = (D[13][1] + D[14][1]) / 2, w = Math.hypot(D[78][0] - D[308][0], D[78][1] - D[308][1]);
+  // soft-edged dark interior: stacked fills that shrink toward the centre
+  for (const [k, a] of [[1, 0.45], [0.92, 0.7], [0.82, 1]]) { ctx.fillStyle = `rgba(42,12,16,${a})`; polyPath(ctx, D, poly, k); ctx.fill(); }
+  ctx.save(); polyPath(ctx, D, poly, 0.9); ctx.clip();
+  const g = ctx.createRadialGradient(cx, cy + gap * 0.3, 1, cx, cy, w * 0.5); g.addColorStop(0, 'rgba(120,40,48,.55)'); g.addColorStop(1, 'rgba(30,8,12,0)'); ctx.fillStyle = g; ctx.fillRect(cx - w, cy - w, w * 2, w * 2);
+  const th = Math.min(gap * 0.26, w * 0.1) * Math.min(1, o * 1.8);
+  if (th > 0.8) { const tw = w * 0.56, tg = ctx.createLinearGradient(0, D[13][1], 0, D[13][1] + th); tg.addColorStop(0, 'rgba(232,224,214,.85)'); tg.addColorStop(1, 'rgba(190,180,170,.55)'); ctx.fillStyle = tg; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(cx - tw / 2, D[13][1] - 1, tw, th + 1, th * 0.45) : ctx.rect(cx - tw / 2, D[13][1] - 1, tw, th + 1); ctx.fill(); }
+  ctx.restore();
+}
+function deform(L, o, blink, strength) {
+  const D = L.map(p => [p[0], p[1]]), fh = faceSize(L), fw = Math.hypot(L[234][0] - L[454][0], L[234][1] - L[454][1]);
+  const mx = (L[13][0] + L[14][0]) / 2, my = (L[13][1] + L[14][1]) / 2, chinY = L[152][1], A = o * 0.065 * fh * strength;
+  const lower = new Set([...LIP_IN_LO, ...LIP_OUT_LO]), upper = new Set(LIP_IN_UP);
+  for (let i = 0; i < 468; i++) {
+    const [x, y] = L[i], dx = (x - mx) / (0.5 * fw), wx = Math.exp(-dx * dx * 1.6);
+    if (upper.has(i) && i !== 78 && i !== 308) { D[i][1] -= A * 0.1 * wx; continue; }
+    if (i === 61 || i === 291 || i === 78 || i === 308) { D[i][1] += A * 0.42; continue; }
+    if (lower.has(i)) { D[i][1] += A * wx; continue; }
+    if (y > my) { const v = 1 - 0.25 * Math.min(1, (y - my) / Math.max(1, chinY - my)); D[i][1] += A * wx * v; }
+  }
+  if (blink > 0) for (const [up, lo] of [[EYE_R_UP, EYE_R_LO], [EYE_L_UP, EYE_L_LO]]) up.forEach(i => { let best = lo[0], bd = 1e9; for (const j of lo) { const d = Math.abs(L[j][0] - L[i][0]); if (d < bd) { bd = d; best = j; } } D[i][1] += (L[best][1] - L[i][1]) * 0.92 * blink; });
+  return D;
+}
+async function runTalking() {
+  const p = S.params.talking, models = await getFaceModels();
+  const photo = await fileToCanvas(S.files.face, p.res === 1080 ? 1920 : 1280), W = photo.width, H = photo.height;
+  P.set('Mapping the face', 0.12);
+  const faces = await findFaces(models, photo, false);
+  if (!faces.length) throw new Error('No face found. Use a clear, front-facing photo with the mouth visible.');
+  const Lm = faces[0];
+  P.set('Analysing the voice', 0.14);
+  const audio = await decodeAudio(S.files.audio, 0, 120);
+  if (!audio) throw new Error('Could not read any audio from that file.');
+  const fps = 30, n = Math.max(1, Math.floor(audio.frames / 48000 * fps)), open = envelope(audio, fps, n);
+  const blinkAt = []; for (let t = 1.2; t < n / fps; t += 2.6 + ((t * 7.31) % 1.7)) blinkAt.push(t);
+  const fh = faceSize(Lm), frame = mkCanvas(W, H), fctx = frame.getContext('2d');
+  const r = await encodeVideo({ W, H, fps, n, audio, label: 'Animating the talking photo', draw: (ctx, i, t) => {
+    const o = open[i];
+    let blink = 0; if (p.blink) for (const b of blinkAt) { const d = (t - b) / 0.09; if (Math.abs(d) < 1.6) blink = Math.max(blink, Math.max(0, 1 - Math.abs(d) / 1.6)); }
+    const D = deform(Lm, o, blink, p.strength);
+    fctx.drawImage(photo, 0, 0); warpMesh(fctx, photo, Lm, D, true); drawMouth(fctx, D, o);
+    const m = p.motion, ang = (0.012 * Math.sin(t * 1.1) + 0.006 * Math.sin(t * 2.3)) * m, ty = (-0.012 * fh * o + 0.006 * fh * Math.sin(t * 1.7)) * m, sc = 1 + 0.03 * m;
+    const fx = (Lm[234][0] + Lm[454][0]) / 2, fy = (Lm[10][1] + Lm[152][1]) / 2;
+    ctx.save(); ctx.fillStyle = '#07090E'; ctx.fillRect(0, 0, W, H);
+    ctx.translate(fx, fy + ty); ctx.rotate(ang); ctx.scale(sc, sc); ctx.translate(-fx, -fy); ctx.drawImage(frame, 0, 0); ctx.restore();
+    if (p.watermark) stampWatermark(ctx, W, H);
+  } });
+  return { blob: r.blob, kind: 'video', ext: 'mp4', name: 'pb2003-talking.mp4', w: W, h: H, engine: `FaceMesh talking photo${r.audio ? ' · audio' : ''}` };
+}
+
 /* ─────────── video tools ─────────── */
 const RATIOS = { '9:16': [9, 16], '1:1': [1, 1], '4:5': [4, 5], '16:9': [16, 9] };
 async function runReframe() {
@@ -890,7 +1132,7 @@ async function runOverlay() {
     return { blob: r.blob, kind: 'video', ext: 'mp4', name: 'pb2003-overlay.mp4', w: W, h: H, engine: `${r.codec.toUpperCase()}${r.audio ? ' + audio' : ''}` };
   } finally { URL.revokeObjectURL(v.src); }
 }
-const RUN = { enhance: runEnhance, cutout: runCutout, animate: runAnimate, reframe: runReframe, overlay: runOverlay };
+const RUN = { enhance: runEnhance, cutout: runCutout, animate: runAnimate, reframe: runReframe, overlay: runOverlay, faceswap: runFaceswap, talking: runTalking };
 
 /* ─────────── run + result ─────────── */
 $('#runBtn').addEventListener('click', async () => {
