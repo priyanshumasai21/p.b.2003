@@ -40,6 +40,18 @@ export default function Home() {
         <Text style={s.hero}>{BRAND.name}</Text>
         <Text style={s.tagline}>{BRAND.tagline}</Text>
 
+        <Pressable onPress={() => router.push("/live")} style={({ pressed }) => ({ marginBottom: 18, transform: [{ scale: pressed ? 0.98 : 1 }] })}>
+          <LinearGradient colors={theme.gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.liveCard}>
+            <View style={{ flex: 1 }}>
+              <Text style={s.liveKicker}>On-device AI · no server needed</Text>
+              <Text style={s.liveTitle}>Open P.B.2003 Studio</Text>
+              <Text style={s.liveSub}>Enhance 4×, remove backgrounds, animate photos, reframe and add logos — right on your phone.</Text>
+            </View>
+            <ArrowUpRight size={22} color={theme.colors.bg} />
+          </LinearGradient>
+        </Pressable>
+
+        <Text style={s.section}>GPU server tools</Text>
         <View style={s.grid}>
           {TOOL_LIST.map((t) => {
             const wide = t.span === "hero" || t.span === "wide";
@@ -90,6 +102,11 @@ const s = StyleSheet.create({
   badgeText: { fontFamily: theme.font.ui, fontSize: 13, color: theme.colors.inkDim },
   hero: { fontFamily: theme.font.display, fontSize: 56, color: theme.colors.cyan, letterSpacing: -2, marginTop: 22 },
   tagline: { fontFamily: theme.font.ui, fontSize: 16, lineHeight: 23, color: theme.colors.inkDim, marginTop: 8, marginBottom: 28 },
+  liveCard: { borderRadius: 24, padding: 20, flexDirection: "row", alignItems: "center", gap: 12 },
+  liveKicker: { fontFamily: theme.font.uiSemi, fontSize: 12, color: "rgba(7,9,14,0.7)" },
+  liveTitle: { fontFamily: theme.font.display, fontSize: 26, color: theme.colors.bg, marginTop: 4, letterSpacing: -0.8 },
+  liveSub: { fontFamily: theme.font.uiMedium, fontSize: 14, lineHeight: 20, color: "rgba(7,9,14,0.8)", marginTop: 6 },
+  section: { fontFamily: theme.font.mono, fontSize: 11, letterSpacing: 1.2, textTransform: "uppercase", color: theme.colors.inkFaint, marginBottom: 10 },
   grid: { flexDirection: "row", flexWrap: "wrap", gap: 12 },
   preview: { borderRadius: 16, marginBottom: 12 },
   meta: { flexDirection: "row", alignItems: "flex-end", gap: 10 },

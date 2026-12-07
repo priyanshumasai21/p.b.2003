@@ -1,0 +1,9 @@
+**/node_modules
+**/.next
+**/.expo
+**/__pycache__
+apps/mobile
+apps/desktop
+data
+models
+.env
