@@ -9,10 +9,6 @@
     "userInterfaceStyle": "dark",
     "backgroundColor": "#07090E",
     "newArchEnabled": true,
-    "splash": {
-      "backgroundColor": "#07090E",
-      "resizeMode": "contain"
-    },
     "ios": {
       "bundleIdentifier": "com.priyanshubhatia.pb2003",
       "supportsTablet": true,
@@ -26,6 +22,7 @@
     "android": {
       "package": "com.priyanshubhatia.pb2003",
       "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#07090E"
       },
       "permissions": [
@@ -39,6 +36,15 @@
     },
     "plugins": [
       "expo-router",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#07090E"
+        }
+      ],
       "expo-secure-store",
       "expo-video",
       [
@@ -67,6 +73,7 @@
     "extra": {
       "creator": "Priyanshu Bhatia",
       "apiUrl": "http://localhost:8000"
-    }
+    },
+    "icon": "./assets/icon.png"
   }
 }
