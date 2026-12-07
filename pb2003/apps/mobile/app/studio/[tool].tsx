@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Alert, AppState, ScrollView, StyleSheet, Text, View } from "react-native";
-import { Stack, useLocalSearchParams } from "expo-router";
+import { Stack, router, useLocalSearchParams } from "expo-router";
 import { Image } from "expo-image";
 import { useVideoPlayer, VideoView } from "expo-video";
 import * as Haptics from "expo-haptics";
@@ -18,7 +18,8 @@ import {
   type Job,
   type ToolId,
 } from "@pb2003/shared";
-import { api } from "@/lib/api";
+import { api, hasServer } from "@/lib/api";
+import { LIVE_TOOL } from "@/lib/live";
 import { captureWithCamera, pickFromLibrary, saveOrShare, type PickedMedia } from "@/lib/media";
 import { localRenderDone } from "@/lib/notifications";
 import { theme } from "@/lib/theme";
@@ -73,7 +74,17 @@ function StudioInner({ tool, initialJob }: { tool: ToolId; initialJob?: string }
       try {
         addInput(tool, role.role, await api.upload(m.source), multiple);
       } catch (e) {
-        Alert.alert("Upload failed", e instanceof Error ? e.message : String(e));
+        Alert.alert(
+          "Couldn't reach your P.B.2003 server",
+          hasServer()
+            ? `Check that the server is running and the address under Server is right. (${e instanceof Error ? e.message : String(e)})`
+            : "This version of the tool runs on a GPU server, and none is connected. The on-device version works without one.",
+          [
+            { text: "Use on-device version", onPress: () => router.replace({ pathname: "/live", params: { tool: LIVE_TOOL[tool] } }) },
+            { text: "Connect a server", onPress: () => router.push("/server") },
+            { text: "Cancel", style: "cancel" },
+          ],
+        );
       } finally {
         setUploading(null);
       }
