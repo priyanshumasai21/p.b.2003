@@ -925,7 +925,14 @@ function showResult(r) {
   updateSaveUI();
 }
 async function save(r, noteEl) {
-  if (!S.downloads) { noteEl.textContent = 'Saving works when this page is open on claude.ai. Here, right-click the result and choose "Save as".'; return; }
+  const inClaude = !!(window.claude && typeof window.claude.use === 'function');
+  if (!S.downloads && !inClaude) {
+    // any normal host (GitHub Pages, Netlify, your own domain): a plain download link works
+    const a = document.createElement('a'); a.href = r.url || URL.createObjectURL(r.blob); a.download = r.name;
+    document.body.appendChild(a); a.click(); a.remove();
+    noteEl.textContent = 'Saved to your downloads.'; return;
+  }
+  if (!S.downloads) { noteEl.textContent = 'Saving isn\'t available in this view. Open the page in a browser to save.'; return; }
   try { await S.downloads.save({ filename: r.name, data: r.blob }); noteEl.textContent = 'Saved.'; }
   catch (e) { noteEl.textContent = e && e.code === 'declined' ? 'Save cancelled.' : e && e.code === 'rate_limited' ? 'A save is already in progress; try again in a moment.' : e && e.code === 'host_unavailable' ? 'This app can\'t save files. Open the page in a browser to save.' : 'Could not save this file.'; }
 }
