@@ -1,0 +1,19 @@
+@tailwind base;
+@tailwind components;
+/* utilities live in utilities.css, imported after studio-effects.css so they can override it */
+
+@layer base {
+  button {
+    background: none;
+    border: 0;
+    color: inherit;
+  }
+}
+
+/* Self-hosted variable fonts (no build-time Google Fonts fetch → works in air-gapped Docker builds) */
+:root {
+  --font-syne: "Syne Variable";
+  --font-space-grotesk: "Space Grotesk Variable";
+  --font-inter: "Inter Variable";
+  --font-jetbrains: "JetBrains Mono Variable";
+}

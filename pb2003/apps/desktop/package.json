@@ -1,0 +1,46 @@
+{
+  "name": "@pb2003/desktop",
+  "version": "1.0.0",
+  "private": true,
+  "description": "P.B.2003 desktop app (Electron) \u2014 Created by Priyanshu Bhatia",
+  "author": "Priyanshu Bhatia",
+  "main": "main.js",
+  "scripts": {
+    "dev": "PB_WEB_URL=http://localhost:3000 electron .",
+    "start": "electron .",
+    "dist": "electron-builder"
+  },
+  "devDependencies": {
+    "electron": "^36.4.0",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "com.priyanshubhatia.pb2003",
+    "productName": "P.B.2003",
+    "copyright": "\u00a9 2026 P.B.2003 \u2022 Created by Priyanshu Bhatia",
+    "files": [
+      "main.js",
+      "preload.js",
+      "offline.html",
+      "package.json"
+    ],
+    "mac": {
+      "category": "public.app-category.video",
+      "target": [
+        "dmg"
+      ]
+    },
+    "win": {
+      "target": [
+        "nsis"
+      ]
+    },
+    "linux": {
+      "target": [
+        "AppImage"
+      ],
+      "category": "Video"
+    }
+  },
+  "pbWebUrl": "http://localhost:3000"
+}

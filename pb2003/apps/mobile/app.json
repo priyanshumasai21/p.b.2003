@@ -1,0 +1,72 @@
+{
+  "expo": {
+    "name": "P.B.2003",
+    "slug": "pb2003",
+    "scheme": "pb2003",
+    "version": "1.0.0",
+    "description": "Next-Gen AI Video & Image Studio \u2014 Animate, Enhance, Swap & Create. Created by Priyanshu Bhatia.",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#07090E",
+    "newArchEnabled": true,
+    "splash": {
+      "backgroundColor": "#07090E",
+      "resizeMode": "contain"
+    },
+    "ios": {
+      "bundleIdentifier": "com.priyanshubhatia.pb2003",
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSCameraUsageDescription": "P.B.2003 uses the camera so you can capture photos and videos to animate or enhance.",
+        "NSMicrophoneUsageDescription": "P.B.2003 records audio with your videos and voice clips for talking avatars.",
+        "NSPhotoLibraryUsageDescription": "P.B.2003 imports photos and videos from your library to edit them.",
+        "NSPhotoLibraryAddUsageDescription": "P.B.2003 saves your finished creations to your library."
+      }
+    },
+    "android": {
+      "package": "com.priyanshubhatia.pb2003",
+      "adaptiveIcon": {
+        "backgroundColor": "#07090E"
+      },
+      "permissions": [
+        "CAMERA",
+        "RECORD_AUDIO",
+        "READ_MEDIA_IMAGES",
+        "READ_MEDIA_VIDEO",
+        "POST_NOTIFICATIONS"
+      ],
+      "edgeToEdgeEnabled": true
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      "expo-video",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "P.B.2003 imports photos and videos from your library to edit them.",
+          "cameraPermission": "P.B.2003 uses the camera so you can capture photos and videos."
+        }
+      ],
+      [
+        "expo-media-library",
+        {
+          "savePhotosPermission": "P.B.2003 saves your finished creations to your library."
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#00F5D4"
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true
+    },
+    "extra": {
+      "creator": "Priyanshu Bhatia",
+      "apiUrl": "http://localhost:8000"
+    }
+  }
+}
